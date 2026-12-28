@@ -1,0 +1,21 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+Deno.serve(async (req) => {
+  if (req.method !== "POST") return new Response("Method not allowed", { status: 405 });
+  const url = Deno.env.get("SUPABASE_URL")!;
+  const anon = Deno.env.get("SUPABASE_ANON_KEY")!;
+  const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+  const caller = createClient(url, anon, { global: { headers: { Authorization: req.headers.get("Authorization") || "" } } });
+  const { data: { user } } = await caller.auth.getUser();
+  if (!user) return Response.json({ error: "Unauthorised" }, { status: 401 });
+  const admin = createClient(url, service);
+  const { data: allowed } = await admin.from("admin_users").select("user_id").eq("user_id", user.id).maybeSingle();
+  if (!allowed) return Response.json({ error: "Admin access required" }, { status: 403 });
+  const { student_id } = await req.json();
+  const sid = String(student_id || "").trim().toUpperCase();
+  const { data: student, error } = await admin.from("students").select("auth_user_id").eq("student_id", sid).single();
+  if (error || !student?.auth_user_id) return Response.json({ error: "Student not found" }, { status: 404 });
+  const temporary_password = crypto.randomUUID().replaceAll("-", "").slice(0, 14) + "aA1!";
+  const { error: updateError } = await admin.auth.admin.updateUserById(student.auth_user_id, { password: temporary_password });
+  if (updateError) return Response.json({ error: updateError.message }, { status: 400 });
+  return Response.json({ temporary_password });
+});
