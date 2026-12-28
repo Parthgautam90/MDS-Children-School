@@ -1,39 +1,35 @@
-# MDS Children School — Admin Control Centre
+# MDS Children School — Website + Management System
 
-A private, responsive admin dashboard starter for MDS Children School.
+Responsive public school website, Student ID portal and admin dashboard for MDS Children School, Kota.
 
 ## Included
-- Admin-only sign-in and access check against `public.admin_users`
-- Student directory, create student account, edit student details, reset student password
-- Teacher account creation and directory
-- Marks/results, attendance, homework/classwork, fees
-- Website settings, notices, gallery metadata
-- Supabase SQL schema with Row Level Security (RLS)
-- Server-side Edge Functions for student creation, student password reset and teacher creation
+- `index.html`: public website, contact/admission WhatsApp enquiry, published notices and gallery.
+- `student.html`: Student ID + password sign-in; profile, marks/progress graph, attendance, classwork/homework and fee records.
+- `admin.html`: admin-only sign-in; create student IDs/accounts, edit student details, reset student passwords, create teacher accounts, enter marks, attendance, homework/classwork and fees, update website settings, publish notices and add gallery image URLs.
+- `supabase_schema.sql`: database tables and Row Level Security policies.
+- `supabase/functions/`: protected server-side account creation and password reset functions.
+- `.github/workflows/deploy-pages.yml`: static GitHub Pages deployment workflow.
 
-## Important architecture notes
-- This is a setup-ready project, not a hosted/live school system. It needs a Supabase project, configuration, deployment and real-device testing.
-- The admin console signs in using the admin's email/password. Student accounts are provisioned by the admin and use a generated internal email alias based on Student ID in Supabase Auth. A separate student portal must sign students in using the same alias mapping. Do not let students use the admin console.
-- The `admin-create-student`, `admin-reset-student-password`, and `admin-create-teacher` Edge Functions validate the caller's authenticated user against `admin_users` before using the service-role key. The service-role key is only used in Edge Function secrets and MUST NEVER be placed in browser code.
-- The password reset function returns a temporary password once to the admin. Share it securely with the relevant student/parent and require a change at first login in a production implementation.
-- Marks, attendance and fees are entered by admin in this starter. Teacher-specific permissions and teacher workflows need to be explicitly configured before granting teachers access.
-- Website settings are stored as JSON in `site_settings`; the public website must fetch this record to reflect changes. Gallery entries store URLs; configure a Storage bucket and upload workflow separately.
-- Student photos and personal data require appropriate parent/guardian consent and careful access controls.
+## Important: not live yet
+The code is uploaded to GitHub, but it is **not connected to a Supabase project**. No database or login can work until a Supabase project is created, the SQL is run, the three Edge Functions are deployed, and the project URL/anon key are configured in all three HTML files. Do not enter real student records until the security tests below pass.
 
-## Setup
+## 1. Supabase setup (required)
 1. Create a Supabase project.
-2. In SQL Editor, run `supabase_schema.sql`.
-3. In Authentication > Users, create the first admin account with a strong password.
-4. Copy that user's UUID, then run:
+2. Open **SQL Editor**, paste and run the complete `supabase_schema.sql`.
+3. Open **Authentication → Users** and create the first admin account with a strong password.
+4. Copy the admin user's UUID and run this in SQL Editor:
    ```sql
-   insert into public.admin_users(user_id) values ('PASTE_ADMIN_AUTH_USER_UUID');
+   insert into public.admin_users(user_id)
+   values ('PASTE_ADMIN_AUTH_USER_UUID');
    ```
-5. In Project Settings > API, copy the Project URL and anon/public key. Put them into `index.html`:
+5. Open **Project Settings → API** and copy the Project URL and anon/public key.
+6. In `index.html`, `student.html`, and `admin.html`, replace the placeholder values:
    ```js
-   const SUPABASE_URL="https://YOUR_PROJECT.supabase.co";
-   const SUPABASE_ANON_KEY="YOUR_ANON_KEY";
+   const SUPABASE_URL="YOUR_SUPABASE_URL";
+   const SUPABASE_ANON_KEY="YOUR_SUPABASE_ANON_KEY";
    ```
-6. Deploy Edge Functions:
+   Use the same project URL and anon/public key in all three files. The anon key is intended for browser use only with correctly tested RLS.
+7. Install the Supabase CLI. From this repository folder run:
    ```bash
    supabase login
    supabase link --project-ref YOUR_PROJECT_REF
@@ -41,35 +37,37 @@ A private, responsive admin dashboard starter for MDS Children School.
    supabase functions deploy admin-reset-student-password
    supabase functions deploy admin-create-teacher
    ```
-   Set the standard Supabase environment secrets for the project (SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY). Supabase normally provides these to Edge Functions; verify in your project settings. Never paste the service-role key into `index.html`.
-7. Host the admin folder on a private HTTPS site. Add an extra hosting access layer if possible. Do not expose the admin URL publicly in school navigation.
-8. Test with a non-admin account and verify that it is denied. Test every RLS policy before real student data is entered.
+8. Check the Edge Functions' standard environment variables. Supabase normally provides `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` to deployed functions. **Never put the service-role key in HTML, GitHub, chat, or any public repository.**
+9. Sign in to `admin.html` with the admin account. Only users whose UUID is present in `admin_users` should pass the admin check.
 
-## Database tables
-`students`, `teachers`, `marks`, `attendance`, `classwork_homework`, `fees`, `notices`, `site_settings`, `gallery`, `admin_users`.
+## 2. GitHub Pages deployment
+1. In this repository, open **Settings → Pages**.
+2. Under **Build and deployment → Source**, select **GitHub Actions**.
+3. The workflow deploys on pushes to `main`. You can also run it from **Actions → Deploy MDS Children School website → Run workflow**.
+4. After a successful run, GitHub shows the published URL in the workflow's `github-pages` environment.
 
-## Remaining production work
-- Public website integration to read site settings, published notices and gallery.
-- Student portal integration for Student ID + password and student-only dashboard.
-- Teacher role permissions, class/subject mapping, audit logs, password-change-on-first-login, backups, monitoring, data retention and formal privacy/consent process.
-- Add proper edit/delete screens for existing marks, attendance, fees, notices and gallery items; this starter currently provides create flows for these records.
+GitHub Pages hosts static HTML only. It does not host the Supabase database or Edge Functions. The admin page is a static page too; its access is controlled by Supabase authentication and RLS, not by hiding its URL.
 
+## 3. Student account workflow
+1. Admin creates a student with a unique Student ID and initial password.
+2. The protected Edge Function creates an Auth account using an internal alias derived from the Student ID (`<studentid>@students.mds.local`) and inserts the matching profile.
+3. Share the Student ID and initial password privately with the parent/student.
+4. Student signs in at `student.html` using only Student ID and password.
 
-## Unified system files
-- `index.html` — public school website; reads website settings, published notices and gallery from Supabase.
-- `student.html` — Student ID + password login; reads only the signed-in student's profile, marks, attendance and fees, plus work for their class.
-- `admin.html` — private admin dashboard for school management.
-- `supabase_schema.sql` — shared database and RLS policies.
-- `supabase/functions/` — protected account-creation and password-reset functions.
+## 4. Gallery
+Upload photos to a Supabase Storage bucket named `school-gallery`, set appropriate bucket policies, then paste each public image URL into the admin gallery form. Only publish photos for which the school has required parent/guardian permission. Do not upload sensitive documents.
 
-### Configure all three pages
-Replace `YOUR_SUPABASE_URL` and `YOUR_SUPABASE_ANON_KEY` in **index.html**, **student.html**, and **admin.html** with the same Supabase project URL and anon/public key. Do not put the service-role key in any HTML file.
+## 5. Before real student data / production use
+- Test anonymous, admin, student and teacher-account access with dummy records.
+- Verify student A cannot read student B's marks, attendance or fees.
+- Verify anonymous visitors can read only published notices and intended public website data.
+- Teacher account creation exists, but a teacher portal and teacher-specific class/subject permissions are **not implemented**. Do not issue teacher logins for daily school operations yet.
+- Current admin UI provides create flows for marks, attendance, work, fees, notices and gallery. Full edit/delete screens for these records, bulk attendance, in-app image upload, password-change-on-first-login, audit logs, backups and monitoring remain to be built.
+- Review privacy, parent/guardian consent, data retention and account-removal procedures with the school.
+- Use HTTPS, strong unique passwords and MFA for admin accounts where available.
 
-### Student ID login
-The student-creation Edge Function provisions an Auth email alias from the Student ID (`studentid@students.mds.local`). The student portal converts the entered Student ID to that same alias for sign-in. Students type only their Student ID and password; they do not need to know the internal alias.
-
-### Deployment layout
-Host `index.html`, `student.html`, and `admin.html` together in the same HTTPS site folder. Keep the admin URL private and restrict access. The student portal link is on the public site. The public website reads the shared database automatically after configuration.
-
-### Before real launch
-Run the SQL and deploy all three Edge Functions using the setup steps above. Add the first admin to `admin_users`. Test admin, student and anonymous access with dummy records. Confirm that one student cannot read another student's marks, attendance or fees. Add teacher role policies/workflows, secure first-login password change, audit logs, backups, and verify privacy/guardian consent before entering real student data.
+## School details
+- MDS Children School, Kota, Rajasthan
+- Phone: 7340116146
+- Instagram: @mdsschoolkota
+- Tagline: Learn • Explore • Create Memories
