@@ -10,7 +10,7 @@
 <div class="grid"><div class="panel"><h3>Homework & classwork</h3><div id="work"></div></div><div class="panel"><h3>Attendance record</h3><div id="attendance"></div></div></div>
 <div class="panel"><h3>Fees</h3><div id="fees"></div></div></main>
 <script>
-const SUPABASE_URL="YOUR_SUPABASE_URL",SUPABASE_ANON_KEY="YOUR_SUPABASE_ANON_KEY";let db,chart;
+const SUPABASE_URL="https://tdlygtbthnirppvhsgga.supabase.co",SUPABASE_ANON_KEY="sb_publishable_2UDaXRoAIF22fB_sgLRLUA_y7H-X9v_";let db,chart;
 const $=x=>document.getElementById(x);function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function sidEmail(id){return id.trim().toLowerCase().replace(/[^a-z0-9._-]/g,"")+"@students.mds.local"}
 $("loginBtn").onclick=async()=>{if(SUPABASE_URL.startsWith("YOUR_"))return $("err").textContent="Portal setup pending: configure Supabase URL and anon key.";db=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);const id=$("sid").value.trim().toUpperCase();const {error}=await db.auth.signInWithPassword({email:sidEmail(id),password:$("pw").value});if(error)return $("err").textContent="Login failed. Check your Student ID and password.";await showDash()};
