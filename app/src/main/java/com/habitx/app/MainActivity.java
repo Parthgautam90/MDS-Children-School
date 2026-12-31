@@ -98,8 +98,21 @@ public class MainActivity extends Activity {
         LinearLayout c=card();c.addView(text("Your year at a glance",19,true));c.addView(text(year+" • Monthly habit completion",13,false));
         int sum=0;for(int m=0;m<12;m++){Calendar x=Calendar.getInstance();x.set(year,m,1);sum+=monthPercent(x);}
         c.addView(text("Average monthly progress: "+(sum/12)+"%",20,true));
-        for(int m=0;m<12;m++){Calendar x=Calendar.getInstance();x.set(year,m,1);LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);TextView name=text(new SimpleDateFormat("MMM",Locale.getDefault()).format(x.getTime()),14,true);row.addView(name,new LinearLayout.LayoutParams(48,-2));ProgressBar pb=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);pb.setMax(100);pb.setProgress(monthPercent(x));row.addView(pb,new LinearLayout.LayoutParams(0,24,1));TextView pct=text(monthPercent(x)+"%",12,false);pct.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);row.addView(pct,new LinearLayout.LayoutParams(45,-2));c.addView(row);}
+        for(int m=0;m<12;m++){Calendar x=Calendar.getInstance();x.set(year,m,1);LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);TextView name=text(new SimpleDateFormat("MMMM",Locale.getDefault()).format(x.getTime()),14,true);row.addView(name,new LinearLayout.LayoutParams(0,-2,1));TextView pct=text(monthPercent(x)+"%",12,true);row.addView(pct);c.addView(row);TextView mini=text(miniCalendar(x),11,false);mini.setTextColor(MUTED);mini.setPadding(0,4,0,14);c.addView(mini);}
         LinearLayout note=card();note.addView(text("Yearly calendar",17,true));note.addView(text("Each month shows your overall completion. Your daily check-ins are saved on this device.",13,false));
+    }
+    String miniCalendar(Calendar month){
+        Calendar x=(Calendar)month.clone();x.set(Calendar.DAY_OF_MONTH,1);
+        StringBuilder b=new StringBuilder("S  M  T  W  T  F  S\n");
+        int offset=x.get(Calendar.DAY_OF_WEEK)-1;
+        for(int i=0;i<offset;i++)b.append("    ");
+        for(int d=1;d<=month.getActualMaximum(Calendar.DAY_OF_MONTH);d++){
+            x.set(Calendar.DAY_OF_MONTH,d);
+            String mark=countDone(dayKey(x))>0?"•":" ";
+            b.append(String.format(Locale.US,"%2d%s ",d,mark));
+            if((offset+d)%7==0)b.append("\n");
+        }
+        return b.toString();
     }
     void profile(){
         LinearLayout c=card();c.addView(text("Your profile",20,true));c.addView(text("Add your details to make HABITX your personal tracker.",13,false));
