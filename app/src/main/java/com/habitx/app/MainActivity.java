@@ -2,6 +2,7 @@ package com.habitx.app;
 
 import android.app.*;
 import android.os.Bundle;
+import android.os.Handler;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.view.Gravity;
@@ -16,6 +17,12 @@ public class MainActivity extends Activity {
     ArrayList<String> habits = new ArrayList<>();
     Calendar shownMonth = Calendar.getInstance();
     int page = 0;
+    Handler timerHandler = new Handler();
+    boolean timerRunning = false;
+    long timerStartedAt = 0L;
+    long timerBaseMs = 0L;
+    TextView timerLabel;
+    Runnable timerTick = new Runnable(){ public void run(){ if(timerRunning){ updateTimerLabel(); timerHandler.postDelayed(this,1000); } } };
     final int INK=Color.rgb(30,35,45), MUTED=Color.rgb(120,125,135), BG=Color.rgb(249,250,251), ACCENT=Color.rgb(45,95,80);
 
     String dayKey(Calendar c){ return new SimpleDateFormat("yyyy-MM-dd",Locale.US).format(c.getTime()); }
@@ -30,6 +37,10 @@ public class MainActivity extends Activity {
         habits.addAll(Arrays.asList(saved.split("\\|")));
         show();
     }
+    long currentStudyMs(){return timerBaseMs+(timerRunning?System.currentTimeMillis()-timerStartedAt:0L);}
+    void updateTimerLabel(){if(timerLabel!=null){long sec=currentStudyMs()/1000;timerLabel.setText(String.format(Locale.US,"%02d:%02d:%02d",sec/3600,(sec/60)%60,sec%60));}}
+    void saveStudyTime(){prefs.edit().putLong(today()+"_study_ms",timerBaseMs).apply();}
+    @Override protected void onPause(){super.onPause();if(timerRunning){timerBaseMs+=System.currentTimeMillis()-timerStartedAt;timerRunning=false;timerHandler.removeCallbacks(timerTick);saveStudyTime();updateTimerLabel();}}
     void saveHabits(){ prefs.edit().putString("habits",android.text.TextUtils.join("|",habits)).apply(); }
     TextView text(String s,int size,boolean bold){
         TextView t=new TextView(this); t.setText(s); t.setTextSize(size); t.setTextColor(INK);
@@ -55,6 +66,20 @@ public class MainActivity extends Activity {
     void daily(){
         Calendar now=Calendar.getInstance();
         TextView date=text(new SimpleDateFormat("EEEE, d MMMM",Locale.getDefault()).format(now.getTime()),14,false);date.setTextColor(MUTED);content.addView(date);
+        LinearLayout study=card();
+        study.addView(text("Study stopwatch",18,true));
+        timerBaseMs=prefs.getLong(today()+"_study_ms",0L);
+        timerRunning=false;
+        timerLabel=text("",30,true);timerLabel.setGravity(Gravity.CENTER);study.addView(timerLabel);
+        updateTimerLabel();
+        LinearLayout controls=new LinearLayout(this);controls.setGravity(Gravity.CENTER);study.addView(controls);
+        Button start=new Button(this);start.setAllCaps(false);start.setText("Start");controls.addView(start,new LinearLayout.LayoutParams(0,-2,1));
+        Button pause=new Button(this);pause.setAllCaps(false);pause.setText("Pause");controls.addView(pause,new LinearLayout.LayoutParams(0,-2,1));
+        Button reset=new Button(this);reset.setAllCaps(false);reset.setText("Reset");controls.addView(reset,new LinearLayout.LayoutParams(0,-2,1));
+        start.setOnClickListener(v->{if(!timerRunning){timerStartedAt=System.currentTimeMillis();timerRunning=true;timerHandler.removeCallbacks(timerTick);timerHandler.post(timerTick);}});
+        pause.setOnClickListener(v->{if(timerRunning){timerBaseMs+=System.currentTimeMillis()-timerStartedAt;timerRunning=false;timerHandler.removeCallbacks(timerTick);saveStudyTime();updateTimerLabel();}});
+        reset.setOnClickListener(v->{timerRunning=false;timerHandler.removeCallbacks(timerTick);timerBaseMs=0;saveStudyTime();updateTimerLabel();});
+        study.addView(text("Today's focused study time is saved when paused.",12,false));
         LinearLayout c=card();c.addView(text("Today's progress",17,true));
         int done=countDone(today());int total=habits.size();
         c.addView(text(done+" / "+total+" habits completed",14,false));
